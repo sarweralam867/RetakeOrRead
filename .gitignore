@@ -221,3 +221,15 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# Experiment snapshots
+/src/1_Code/retake-or-read/results/
+
+# Local course materials and setup notes
+/src/1_Code/retake-or-read/PROJECT_COMPLETION_PLAN.md
+/src/1_Code/retake-or-read/RUN_ON_ANOTHER_PC.md
+/src/2_EDA/
+/src/3_Documents/
+/src/4_Framework_diagram/
+/src/5_Notes/
+/src/README.txt
