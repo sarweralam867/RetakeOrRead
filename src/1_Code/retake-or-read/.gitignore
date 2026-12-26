@@ -1,0 +1,26 @@
+# data, results and model files are never committed
+/data/
+/work/
+/work-synthetic/
+/artifacts/
+*.pth
+*.npz
+
+# local settings
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+/build/
+/dist/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# editors and operating systems
+.idea/
+.vscode/
+.DS_Store
