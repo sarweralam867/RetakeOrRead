@@ -1,0 +1,59 @@
+# Retake or Read behind HTTPS.
+#
+#   cp .env.example .env        # then edit it: RR_DOMAIN and RR_BUNDLE_MANIFEST_SHA256 at least
+#   docker compose --env-file .env -f deploy/docker-compose.yml up --build -d
+#
+# The camera only works in a secure context: HTTPS, or http://localhost on the same machine.
+
+services:
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      args:
+        WITH_DEEP: ${RR_WITH_DEEP:-0}
+    environment:
+      RR_BUNDLE_MANIFEST_SHA256: ${RR_BUNDLE_MANIFEST_SHA256:-}
+      RR_ALLOWED_ORIGINS: ${RR_ALLOWED_ORIGINS:-}
+      RR_MAX_PIXELS: ${RR_MAX_PIXELS:-20000000}
+      RR_QUEUE_SIZE: ${RR_QUEUE_SIZE:-4}
+      RR_DEADLINE_S: ${RR_DEADLINE_S:-15}
+      RR_TORCH_THREADS: ${RR_TORCH_THREADS:-}
+      RR_FEATURE_REPEATED_BLUR: ${RR_FEATURE_REPEATED_BLUR:-1}
+      RR_FEATURE_CONDITIONS: ${RR_FEATURE_CONDITIONS:-1}
+      RR_CONDITIONS_MODEL: ${RR_CONDITIONS_MODEL:-}
+      RR_LOG_LEVEL: ${RR_LOG_LEVEL:-INFO}
+    volumes:
+      # The frozen bundle, read-only (SDD 7.2). Written by `rr freeze`.
+      - ${RR_BUNDLE_HOST_DIR:-../artifacts/bundles/deployed}:/bundle:ro
+    # Uploads are spooled in memory only and never reach a disk (SRS NFR-05).
+    tmpfs:
+      - /run/rr-spool:mode=0700,uid=10001,gid=10001,size=256m
+      - /tmp:size=64m
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    expose:
+      - "8000"
+    restart: unless-stopped
+
+  proxy:
+    image: caddy:2
+    depends_on:
+      - app
+    environment:
+      RR_DOMAIN: ${RR_DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    restart: unless-stopped
+
+volumes:
+  caddy_data:
+  caddy_config:
