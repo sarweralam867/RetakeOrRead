@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Check whether a photo is clear enough to use. Built for blind and low-vision photographers.">
+  <title>Retake or Read: photo check</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#photo-actions">Skip to photo controls</a>
+
+  <header>
+    <div class="masthead">
+      <h1>Retake or Read</h1>
+      <p class="lede">Check whether a photo is clear enough to use.</p>
+    </div>
+    <p id="demo-banner" class="banner" hidden>
+      Demo model, trained on computer-drawn pictures. Its results say nothing about real photos.
+    </p>
+    <noscript>
+      <p class="banner">This page needs JavaScript to use the camera and to check photos.</p>
+    </noscript>
+  </header>
+
+  <main id="main" class="layout">
+    <section class="panel panel--take" aria-labelledby="take-heading">
+      <h2 id="take-heading" class="visually-hidden">Take or choose a photo</h2>
+      <div id="viewfinder" class="viewfinder" hidden>
+        <video id="camera" playsinline muted autoplay aria-label="Live camera preview"></video>
+      </div>
+      <div id="camera-hint" class="hint">
+        <svg aria-hidden="true" viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
+          <path d="M12 18h8l5-7h14l5 7h8a6 6 0 0 1 6 6v22a6 6 0 0 1-6 6H12a6 6 0 0 1-6-6V24a6 6 0 0 1 6-6Z"/>
+          <circle cx="32" cy="34" r="11"/><circle cx="49" cy="26" r="2" fill="currentColor" stroke="none"/>
+        </svg>
+        <strong>Camera off</strong>
+        <p>Start the camera, upload a photo, or press Ctrl+V to paste an image.</p>
+      </div>
+      <div id="photo-actions" class="button-stack">
+        <button type="button" id="camera-toggle" class="button">Start camera</button>
+        <button type="button" id="capture" class="button button--primary" aria-disabled="true">Take photo</button>
+        <button type="button" id="upload" class="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="4"/><circle cx="9" cy="9" r="2"/><path d="m4 19 5-5 3 3 5-6 4 5"/>
+          </svg>
+          Upload or paste (Ctrl+V)
+        </button>
+      </div>
+      <input type="file" id="file" class="visually-hidden" accept="image/jpeg,image/png" tabindex="-1" aria-hidden="true">
+
+      <!-- Live regions: present and empty from the start so that screen readers track them.
+           "status" shows what the page is doing, "alert" shows errors, and "announcer" reads
+           each result aloud without repeating it on screen next to the result panel. -->
+      <div class="messages">
+        <p id="status" class="message message--status" role="status" aria-live="polite" aria-atomic="true"></p>
+        <p id="alert" class="message message--alert" role="alert" aria-atomic="true"></p>
+        <p id="announcer" class="visually-hidden" role="status" aria-live="polite" aria-atomic="true"></p>
+      </div>
+    </section>
+
+    <section id="result" class="panel panel--result" aria-labelledby="result-heading" hidden>
+      <h2 id="result-heading">Result</h2>
+      <div id="verdict" class="verdict" data-decision="">
+        <span class="verdict__glyph" aria-hidden="true">
+          <svg class="glyph glyph--warning" viewBox="0 0 48 48" focusable="false"><path d="M24 5 45 42H3Z" fill="none" stroke="currentColor" stroke-width="4" stroke-linejoin="round"/><path d="M24 18v10" stroke="currentColor" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="35" r="2.5" fill="currentColor"/></svg>
+          <svg class="glyph glyph--continue" viewBox="0 0 48 48" focusable="false"><path d="M9 25.5 19.5 36 39 13.5" fill="none" stroke="currentColor" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <svg class="glyph glyph--unsure" viewBox="0 0 48 48" focusable="false"><path d="M16 17.5c0-4.6 3.5-8 8.2-8s8 3 8 7.2c0 6.3-8 6.6-8 13.3" fill="none" stroke="currentColor" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24.2" cy="39" r="3.6" fill="currentColor"/></svg>
+          <svg class="glyph glyph--retake" viewBox="0 0 48 48" focusable="false"><path d="M39 24a15 15 0 1 1-5.2-11.3" fill="none" stroke="currentColor" stroke-width="6.5" stroke-linecap="round"/><path d="M36.5 4.5v9.8h-9.8" fill="none" stroke="currentColor" stroke-width="6.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </span>
+        <p id="decision" class="verdict__word"></p>
+      </div>
+      <ul id="advice" class="advice"></ul>
+      <p id="repeated-blur" class="note" hidden></p>
+      <div id="conditions" class="conditions" hidden>
+        <h3 id="conditions-heading" class="conditions__heading">Image conditions</h3>
+        <ul id="conditions-list" class="conditions__list" aria-labelledby="conditions-heading"></ul>
+      </div>
+      <p id="accepted" class="note note--accepted" hidden>This photo is selected for use.</p>
+      <div class="button-stack">
+        <button type="button" id="retake" class="button button--primary">Retake photo</button>
+        <button type="button" id="use" class="button">Use this photo</button>
+        <button type="button" id="speak" class="button">Speak result</button>
+      </div>
+      <figure class="photo">
+        <img id="preview" alt="The photo that was checked">
+      </figure>
+      <details class="details">
+        <summary>Scores and thresholds</summary>
+        <table>
+          <caption class="visually-hidden">Scores for this photo and the fixed thresholds they are compared with</caption>
+          <thead>
+            <tr><th scope="col">Measure</th><th scope="col">Score</th><th scope="col">Threshold</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Unrecognizable</th><td id="score-unrecognizability"></td><td id="threshold-unrecognizability"></td></tr>
+            <tr><th scope="row">Blur</th><td id="score-blur"></td><td id="threshold-blur"></td></tr>
+            <tr><th scope="row">Darkness</th><td id="score-darkness"></td><td id="threshold-darkness"></td></tr>
+            <tr><th scope="row">Too bright</th><td id="score-overexposure"></td><td id="threshold-overexposure"></td></tr>
+            <tr><th scope="row">Covered</th><td id="score-obstruction"></td><td id="threshold-obstruction"></td></tr>
+            <tr><th scope="row">Framing</th><td id="score-framing"></td><td id="threshold-framing"></td></tr>
+            <tr><th scope="row">Tilted</th><td id="score-rotation"></td><td id="threshold-rotation"></td></tr>
+          </tbody>
+        </table>
+        <table id="conditions-table" hidden>
+          <caption>Image conditions</caption>
+          <thead>
+            <tr><th scope="col">Condition</th><th scope="col">Confidence</th><th scope="col">Detected</th></tr>
+          </thead>
+          <tbody>
+            <tr><th scope="row">Rain</th><td id="condition-rain"></td><td id="condition-state-rain"></td></tr>
+            <tr><th scope="row">Dust or haze</th><td id="condition-dust"></td><td id="condition-state-dust"></td></tr>
+            <tr><th scope="row">Water on the lens</th><td id="condition-water"></td><td id="condition-state-water"></td></tr>
+            <tr><th scope="row">Old or faded photo</th><td id="condition-old"></td><td id="condition-state-old"></td></tr>
+            <tr><th scope="row">Blurry</th><td id="condition-blurry"></td><td id="condition-state-blurry"></td></tr>
+            <tr><th scope="row">Degraded</th><td id="condition-degraded"></td><td id="condition-state-degraded"></td></tr>
+          </tbody>
+        </table>
+        <p class="hint">Scores rank photos from 0 to 1. They are not probabilities.</p>
+        <p class="hint">Model <span id="model-version"></span>, request <span id="request-id"></span>.</p>
+      </details>
+    </section>
+
+    <section class="panel panel--settings" aria-labelledby="settings-heading">
+      <h2 id="settings-heading" class="visually-hidden">Settings</h2>
+      <label class="switch" for="auto-speech">
+        <input type="checkbox" role="switch" id="auto-speech" aria-describedby="auto-speech-hint">
+        <span class="switch__track" aria-hidden="true"></span>
+        <span class="switch__label">Speak results automatically</span>
+      </label>
+      <p id="auto-speech-hint" class="hint">Off to begin with. Leave it off if you use a screen reader, so two voices do not talk over each other.</p>
+      <button type="button" id="end-session" class="button" aria-disabled="true" aria-describedby="end-session-hint">End session</button>
+      <p id="end-session-hint" class="visually-hidden">Clears the photo from this page. A session also ends after <span id="inactivity-minutes">15</span> minutes without activity.</p>
+    </section>
+  </main>
+
+  <footer class="footnote">
+    <p>Photos are sent to this service to be checked and are deleted straight after. Nothing is stored on this device.</p>
+    <p>A recognizable photo is not always a readable one: small print can still be too blurred to read.</p>
+  </footer>
+
+  <dialog id="timeout-dialog" class="dialog" role="alertdialog" aria-labelledby="timeout-title" aria-describedby="timeout-text">
+    <h2 id="timeout-title">Session about to end</h2>
+    <p id="timeout-text">Nothing has happened for a while. The session ends in <span id="timeout-seconds">60</span> seconds and the photo will be cleared.</p>
+    <div class="button-stack">
+      <button type="button" id="keep-session" class="button button--primary">Keep session</button>
+      <button type="button" id="end-now" class="button">End session now</button>
+    </div>
+  </dialog>
+</body>
+</html>
