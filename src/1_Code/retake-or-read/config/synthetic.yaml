@@ -1,0 +1,47 @@
+# Dry run of the whole research workflow on computer-drawn pictures.
+#
+# It shows that every command works on this machine before the real dataset is in place.
+# Its numbers mean nothing. Bundles and reports made with it are marked as synthetic,
+# and the web page shows a warning when it serves such a bundle.
+#
+#   rr synth-data data/synthetic --n-train 600 --n-val 240 --n-external 150
+#   rr run-all --config config/synthetic.yaml
+#   rr external --config config/synthetic.yaml
+#   rr api-baseline --provider local --config config/synthetic.yaml
+#   rr jpeg    --config config/synthetic.yaml
+#   rr native  --config config/synthetic.yaml
+#   rr serve --bundle artifacts/bundles-synthetic/deployed
+
+project:
+  seed: 713
+  model_version: "0.0.0-synthetic-dry-run"
+  synthetic_data: true
+
+paths:
+  annotations:
+    train: data/synthetic/annotations/train.json
+    val: data/synthetic/annotations/val.json
+  images:
+    train: data/synthetic/train
+    val: data/synthetic/val
+  captions: [data/synthetic/annotations/captions_train.json]
+  external:                # stand-ins written by `rr synth-data --n-external`
+    grounding:
+      annotations: [data/synthetic/external/grounding/annotations/train.json]
+      images: data/synthetic/external/grounding/images
+    classification:
+      annotations: data/synthetic/external/classification/annotations.json
+      images: data/synthetic/external/classification/images
+  work_dir: work-synthetic
+  bundles_dir: artifacts/bundles-synthetic
+
+expected: {}               # no official counts to audit against
+
+candidates:                # handcrafted only, so the dry run needs no PyTorch
+  - {name: handcrafted_320, extractor: handcrafted, long_edges: [320]}
+  - {name: handcrafted_480, extractor: handcrafted, long_edges: [480]}
+
+selection:
+  ap_tolerance: 0.005
+  latency_images: 30
+  latency_warmup: 5

@@ -1,0 +1,112 @@
+# Retake or Read: experiment configuration.
+# Run every `rr` command from the project root; relative paths are resolved from there.
+# Everything except `paths` is part of the frozen modelling configuration: changing it
+# after `rr freeze` invalidates the freeze record and blocks holdout evaluation.
+
+project:
+  seed: 713                # recorded in the manifest, models and freeze record (SRS MR-05)
+  model_version: "1.0"
+
+paths:
+  annotations:             # official Image Quality Issues vote files (SRS DR-01)
+    train: "../../../../All Dataset/Dataset Image Captioning/quality_annotations/train.json"
+    val: "../../../../All Dataset/Dataset Image Captioning/quality_annotations/val.json"
+  images:
+    train: "../../../../All Dataset/Dataset Image Captioning/train/train"
+    val: "../../../../All Dataset/Dataset Image Captioning/val/val"
+  # Optional: other folders of images for `rr eda` to describe beside the dataset.
+  # A plain folder, or a folder with a label CSV (an `image` column, then 0/1 columns).
+  # extra_image_folders:
+  #   own_photos: data/own_photos
+  #   second_set: {images: data/second/images, labels: data/second/labels.csv, max_photos: 2000}
+  # The two unseen test sets for `rr external` (SRS 1.6 DR-08). Training uses the
+  # VizWiz-Captions photos above, which carry the Image Quality Issues labels.
+  # Photos that also appear in the training manifest are removed before scoring.
+  external:
+    grounding:             # VizWiz-VQA-Grounding (answer regions)
+      annotations:
+        - "../../../../All Dataset/Dataset2 answer-grounding-for-vqa/annotations/train_grounding.json"
+        - "../../../../All Dataset/Dataset2 answer-grounding-for-vqa/annotations/val_grounding.json"
+      images: "../../../../All Dataset/Dataset2 answer-grounding-for-vqa"  # searched recursively
+    classification:        # VizWiz-Classification (200 categories, per-photo quality flags)
+      annotations: "../../../../All Dataset/Dataset3 Zero-Shot Image Classification/annotations.json"
+      labels: "../../../../All Dataset/Dataset3 Zero-Shot Image Classification/classification_gt.json"
+      images: "../../../../All Dataset/Dataset3 Zero-Shot Image Classification"
+  # VizWiz-Captions annotations of the same training photos: a text-derived weak label
+  # for `rr cv --captions` (SRS 1.6 EXT-07). Never used at runtime.
+  captions: ["../../../../All Dataset/Dataset Image Captioning/annotations/annotations/train.json"]
+  work_dir: work           # manifest, features, models, reports
+  bundles_dir: artifacts/bundles
+
+labels:                    # positive-label rules, votes out of 5 (SRS DR-05)
+  blur_min_votes: 2
+  darkness_min_votes: 2
+  unrecognizable_min_votes: 3
+  flaw_min_votes: 2        # framing, rotation, overexposure, obstruction (SRS 1.6)
+
+split:                     # SRS DR-02 to DR-04
+  tune_fraction: 0.15
+  stratify: true           # by the blur/darkness/unrecognizable label combination
+  cross_split_duplicates: exclude   # a training photo that duplicates a holdout photo is
+                                    # excluded from fitting and tuning, and counted
+
+duplicates:                # how "duplicate or JPEG version of the same photo" is detected
+  enabled: true
+  rms_max: 4.0             # RMS difference of 16 x 16 grayscale thumbnails, 0-255 scale
+  relative_max: 0.2        # ... and at most this fraction of the flatter photo's texture
+  min_texture: 3.0         # near-uniform photos are matched on identical bytes only
+
+expected:                  # audit values quoted in the SRS and the evaluation plan
+  train_images: 23431      # set a value to null to skip that check
+  holdout_images: 7750
+  holdout_blur: 3279
+  holdout_darkness: 476
+  holdout_unrecognizable: 751
+  holdout_dark_unrecognizable: 192
+  holdout_dark_unrecognizable_no_blur: 96
+  holdout_dark_recognizable: 284
+
+candidates:                # SRS MR-01 to MR-04: two pipelines, two long-edge sizes
+  - {name: handcrafted_320, extractor: handcrafted, long_edges: [320]}
+  - {name: handcrafted_480, extractor: handcrafted, long_edges: [480]}
+  - {name: resnet18_320, extractor: resnet18, long_edges: [320]}
+  - {name: resnet18_480, extractor: resnet18, long_edges: [480]}
+  # Experimental extensions. They are trained, tuned, frozen and evaluated on the same
+  # splits but are never selected for deployment.
+  # EXT-01 additional models:
+  # - {name: mobilenet_v3_small_320, extractor: mobilenet_v3_small, long_edges: [320], extension: true}
+  # - {name: efficientnet_b0_320, extractor: efficientnet_b0, long_edges: [320], extension: true}
+  # EXT-04 multi-resolution feature fusion:
+  # - {name: resnet18_320_480, extractor: resnet18, long_edges: [320, 480], extension: true}
+  # - {name: handcrafted_320_480, extractor: handcrafted, long_edges: [320, 480], extension: true}
+  # Review suggestion: log-scaled sharpness features for the handcrafted baseline:
+  # - {name: handcrafted_log_480, extractor: handcrafted, long_edges: [480], log1p_sharpness: true, extension: true}
+
+classifier:                # SDD 3.5
+  C: 1.0
+  solver: lbfgs
+  max_iter: 1000
+  class_weight: balanced
+
+selection:                 # SDD 3.5: higher tuning AP for unrecognizability wins; within
+  ap_tolerance: 0.005      # this tolerance the faster pipeline (95th percentile) wins
+  latency_images: 100
+  latency_warmup: 10
+
+thresholds:                # SRS THR-01 to THR-03
+  max_unnecessary_retake_rate: 0.10
+  max_unrecognizable_to_continue: 0.10
+  tu_constraint: point     # point: the tuning rate itself must be <= the limit (as written
+                           # in THR-01). wilson_upper: its upper confidence bound must be,
+                           # which leaves a margin for the holdout (docs/DECISIONS.md, D-10)
+
+evaluation:                # evaluation plan, section 10
+  bootstrap_resamples: 2000
+  confidence: 0.95
+
+jpeg:                      # evaluation plan, section 7.1
+  qualities: [95, 75, 50, 25]
+
+native:                    # evaluation plan, section 7.3
+  patch: 64
+  block: 8
